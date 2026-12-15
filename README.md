@@ -4,10 +4,10 @@ Measure the success rate of operations such as checkout and sign-in in native Sw
 
 ## Install
 
-In Xcode, choose **File → Add Package Dependencies**, enter `https://github.com/myleswh/easyslo-ios.git`, select version **0.1.0** or later in the 0.1 series, and add the **EasySLO** product to your app target. In a Swift package manifest, add the dependency and link its product to the target that uses it.
+In Xcode, choose **File → Add Package Dependencies**, enter `https://github.com/myleswh/easyslo-ios.git`, select version **0.1.1** or later in the 0.1 series, and add the **EasySLO** product to your app target. In a Swift package manifest, add the dependency and link its product to the target that uses it.
 
 ```swift
-.package(url: "https://github.com/myleswh/easyslo-ios.git", .upToNextMinor(from: "0.1.0"))
+.package(url: "https://github.com/myleswh/easyslo-ios.git", .upToNextMinor(from: "0.1.1"))
 ```
 
 ```swift

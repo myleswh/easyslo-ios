@@ -13,7 +13,7 @@ struct Event: Encodable, Sendable {
     let customerId: String
 
     private let platform = "ios"
-    private let sdkVersion = "0.1.0"
+    private let sdkVersion = "0.1.1"
 
     enum CodingKeys: String, CodingKey {
         case id = "event_id"

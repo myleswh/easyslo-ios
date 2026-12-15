@@ -1,8 +1,24 @@
 import Foundation
 import XCTest
+import SQLite3
 @testable import EasySLO
 
 final class EasySLOTests: XCTestCase {
+    func testRepairsQueueBeforeEviction() throws {
+        let folder = try temporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let file = folder.appendingPathComponent("queue.db")
+        let store = try EventStore(file: file)
+        var db: OpaquePointer?
+        XCTAssertEqual(sqlite3_open(file.path, &db), SQLITE_OK)
+        defer { sqlite3_close(db) }
+        XCTAssertEqual(sqlite3_exec(db, "UPDATE totals SET events=10001", nil, nil, nil), SQLITE_OK)
+        for id in ["one", "two"] {
+            XCTAssertEqual(try store.append(.init(id: id, payload: "{}"), at: Date()), 0)
+        }
+        XCTAssertEqual(try store.count(), 2)
+    }
+
     func testFailureClassificationAndMessage() {
         XCTAssertEqual(Failure(error: URLError(.timedOut), statusCode: nil, message: nil).cause, "TIMEOUT")
         XCTAssertEqual(Failure(error: URLError(.notConnectedToInternet), statusCode: 404, message: nil).cause, "HTTP_4XX")
@@ -87,7 +103,7 @@ final class EasySLOTests: XCTestCase {
         let success = try XCTUnwrap(first.events.first { $0["outcome"] == "success" })
         let failure = try XCTUnwrap(first.events.first { $0["outcome"] == "failure" })
         XCTAssertEqual(success["platform"], "ios")
-        XCTAssertEqual(success["sdk_version"], "0.1.0")
+        XCTAssertEqual(success["sdk_version"], "0.1.1")
         XCTAssertEqual(success["event_key"], "checkout")
         XCTAssertEqual(success["customer_id"], "customer_1")
         XCTAssertNil(success["cause"])

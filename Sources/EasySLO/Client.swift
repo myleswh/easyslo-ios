@@ -114,7 +114,7 @@ final class Client: @unchecked Sendable {
             transport.timeoutIntervalForResource = 15
             transport.httpShouldSetCookies = false
             transport.urlCache = nil
-            session = URLSession(configuration: transport, delegate: RejectRedirects(), delegateQueue: nil)
+            session = URLSession(configuration: transport, delegate: UploadDelegate(), delegateQueue: nil)
             startTriggers()
             drain()
         } catch {
@@ -246,8 +246,9 @@ final class Client: @unchecked Sendable {
             request.httpBody = body
             let activeGeneration = generation
             let sentIDs = ids
+            guard let delegate = session.delegate as? UploadDelegate else { return }
             uploading = true
-            session.dataTask(with: request) { [weak self] data, response, error in
+            delegate.send(request, via: session) { [weak self] data, response, error in
                 guard let self else { return }
                 self.worker.async {
                     guard self.generation == activeGeneration else { return }
@@ -255,7 +256,7 @@ final class Client: @unchecked Sendable {
                     self.handle(data, response: response as? HTTPURLResponse, failed: error != nil,
                                 batchID: batchID, ids: sentIDs, remaining: remaining - 1)
                 }
-            }.resume()
+            }
         } catch {
             diagnostics.storageErrors += 1
             retry("storage_error")
@@ -372,7 +373,38 @@ final class Client: @unchecked Sendable {
     }
 }
 
-private final class RejectRedirects: NSObject, URLSessionTaskDelegate {
+// One active upload per session. Keep all mutable state on the serial delegate queue.
+private final class UploadDelegate: NSObject, URLSessionDataDelegate, @unchecked Sendable {
+    private var body = Data()
+    private var overflow = false
+    private var completion: (@Sendable (Data?, URLResponse?, Error?) -> Void)?
+
+    func send(_ request: URLRequest, via session: URLSession,
+              completion: @escaping @Sendable (Data?, URLResponse?, Error?) -> Void) {
+        let task = session.dataTask(with: request)
+        session.delegateQueue.addOperation {
+            self.completion = completion
+            task.resume()
+        }
+    }
+
+    func urlSession(_ session: URLSession, dataTask: URLSessionDataTask, didReceive data: Data) {
+        guard !overflow else { return }
+        guard data.count <= 128 * 1024 - body.count else {
+            overflow = true
+            dataTask.cancel()
+            return
+        }
+        body.append(data)
+    }
+
+    func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) {
+        completion?(overflow ? nil : body, task.response, error)
+        completion = nil
+        body = Data()
+        overflow = false
+    }
+
     func urlSession(
         _ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,
         newRequest request: URLRequest, completionHandler: @escaping (URLRequest?) -> Void

@@ -64,13 +64,18 @@ final class EventStore {
                 try check(sqlite3_step(statement), expecting: SQLITE_DONE)
             }
             var dropped = 0
+            if try overCapacity() {
+                try execute("UPDATE totals SET events=(SELECT COUNT(*) FROM queue), bytes=(SELECT COALESCE(SUM(bytes),0) FROM queue) WHERE id=1")
+            }
             while try overCapacity() {
                 try execute("""
                     DELETE FROM queue WHERE rowid IN (
                         SELECT rowid FROM queue ORDER BY created, rowid LIMIT 100
                     )
                     """)
-                dropped += Int(sqlite3_changes(database))
+                let removed = Int(sqlite3_changes(database))
+                guard removed > 0, dropped <= 10000 else { throw StorageError.sqlite(SQLITE_CORRUPT) }
+                dropped += removed
             }
             return dropped
         }
