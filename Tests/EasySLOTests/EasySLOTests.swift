@@ -19,12 +19,38 @@ final class EasySLOTests: XCTestCase {
         XCTAssertEqual(try store.count(), 2)
     }
 
+    func testFailureBucketsAndStatusPrecedence() {
+        let timeout = URLError(.timedOut)
+        let network = URLError(.cannotFindHost)
+        let cancelled = URLError(.cancelled)
+        let cases: [(Error, Int?, String)] = [
+            (timeout, 399, "TIMEOUT"),
+            (timeout, 400, "HTTP_4XX"),
+            (network, 499, "HTTP_4XX"),
+            (cancelled, 500, "HTTP_5XX"),
+            (timeout, 599, "HTTP_5XX"),
+            (network, 600, "NETWORK"),
+            (cancelled, nil, "OTHER"),
+            (NSError(domain: "app", code: NSURLErrorTimedOut), nil, "OTHER"),
+            (NSError(domain: NSURLErrorDomain, code: NSURLErrorTimedOut), nil, "TIMEOUT"),
+            (URLError(.secureConnectionFailed), nil, "NETWORK"),
+            (URLError(.networkConnectionLost), nil, "NETWORK"),
+        ]
+        for (error, status, expected) in cases {
+            let failure = Failure(error: error, statusCode: status, message: "HTTP 503 timeout")
+            XCTAssertEqual(failure.cause, expected, "\(error) status \(String(describing: status))")
+        }
+    }
+
     func testFailureClassificationAndMessage() {
         XCTAssertEqual(Failure(error: URLError(.timedOut), statusCode: nil, message: nil).cause, "TIMEOUT")
         XCTAssertEqual(Failure(error: URLError(.notConnectedToInternet), statusCode: 404, message: nil).cause, "HTTP_4XX")
         XCTAssertEqual(Failure(error: URLError(.dnsLookupFailed), statusCode: nil, message: nil).cause, "NETWORK")
         XCTAssertEqual(Failure(error: CancellationError(), statusCode: nil, message: nil).cause, "OTHER")
         XCTAssertEqual(Failure(error: nil, statusCode: 503, message: "  too   many items\nbody").message, "too many items")
+        let body = Data(#"{"error":{"detail":"Cart expired"}}"#.utf8)
+        XCTAssertEqual(Failure.responseMessage(body, contentType: "application/problem+json"), "Cart expired")
+        XCTAssertNil(Failure.responseMessage(Data("<html>Error</html>".utf8), contentType: "text/plain"))
         let emoji = String(repeating: "🍏", count: 25)
         XCTAssertEqual(Failure(error: nil, statusCode: 500, message: emoji).message?.unicodeScalars.count, 20)
     }
@@ -103,7 +129,9 @@ final class EasySLOTests: XCTestCase {
         let success = try XCTUnwrap(first.events.first { $0["outcome"] == "success" })
         let failure = try XCTUnwrap(first.events.first { $0["outcome"] == "failure" })
         XCTAssertEqual(success["platform"], "ios")
-        XCTAssertEqual(success["sdk_version"], "0.1.1")
+        XCTAssertNotNil(success["os_version"]?.range(of: #"^\d+\.\d+\.\d+$"#, options: .regularExpression))
+        XCTAssertEqual(failure["os_version"], success["os_version"])
+        XCTAssertEqual(success["sdk_version"], "0.1.2")
         XCTAssertEqual(success["event_key"], "checkout")
         XCTAssertEqual(success["customer_id"], "customer_1")
         XCTAssertNil(success["cause"])

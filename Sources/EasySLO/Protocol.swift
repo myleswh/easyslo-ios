@@ -13,7 +13,7 @@ struct Event: Encodable, Sendable {
     let customerId: String
 
     private let platform = "ios"
-    private let sdkVersion = "0.1.1"
+    private let sdkVersion = "0.1.2"
 
     enum CodingKeys: String, CodingKey {
         case id = "event_id"
@@ -85,9 +85,15 @@ struct Failure: Sendable {
         exceptionName = name.flatMap {
             matches($0, #"\A[A-Za-z_$][A-Za-z0-9_$.,<>? ]{0,127}\z"#) ? $0 : nil
         }
-        // Process a bounded prefix and stop at the first line break.
-        let scalars = (message ?? "").unicodeScalars.prefix(1024).prefix {
-            !CharacterSet.newlines.contains($0)
+        self.message = Self.shortMessage(message)
+            ?? Self.shortMessage((error as? LocalizedError)?.errorDescription)
+            ?? Self.shortMessage((error as NSError?)?.userInfo[NSLocalizedDescriptionKey] as? String)
+    }
+
+    private static func shortMessage(_ value: String?) -> String? {
+        guard let value else { return nil }
+        let scalars = value.unicodeScalars.prefix(1024).prefix {
+            ![0x0A, 0x0D, 0x2028, 0x2029].contains($0.value)
         }
         let short = String(String.UnicodeScalarView(scalars))
             .components(separatedBy: CharacterSet.whitespaces.union(.controlCharacters))
@@ -95,7 +101,28 @@ struct Failure: Sendable {
             .joined(separator: " ")
         let bounded = String(String.UnicodeScalarView(short.unicodeScalars.prefix(20)))
             .trimmingCharacters(in: .whitespaces)
-        self.message = bounded.isEmpty ? nil : bounded
+        return bounded.isEmpty ? nil : bounded
+    }
+
+    static func responseMessage(_ body: Data?, contentType: String?) -> String? {
+        guard let body, body.count <= 16 * 1024 else { return nil }
+        if let fields = (try? JSONSerialization.jsonObject(with: body)) as? [String: Any] {
+            for key in ["message", "detail", "error_description", "title", "error"] {
+                if let message = shortMessage(fields[key] as? String) { return message }
+            }
+            if let error = fields["error"] as? [String: Any] {
+                for key in ["message", "detail", "description", "title"] {
+                    if let message = shortMessage(error[key] as? String) { return message }
+                }
+            }
+            return nil
+        }
+        guard contentType?.split(separator: ";", maxSplits: 1).first?
+            .trimmingCharacters(in: .whitespaces).lowercased() == "text/plain",
+            let text = String(data: body, encoding: .utf8)?.trimmingCharacters(in: .whitespacesAndNewlines),
+            !text.contains(where: \.isNewline),
+            !text.hasPrefix("<"), !text.hasPrefix("["), !text.hasPrefix("{") else { return nil }
+        return shortMessage(text)
     }
 }
 

@@ -31,6 +31,12 @@ public enum EasySlo {
         client.capture(eventKey, failure: Failure(error: nil, statusCode: statusCode, message: message))
     }
 
+    /// Reports a failed URLSession response. Supply only a buffered body approved for telemetry.
+    public static func failure(_ eventKey: String, response: HTTPURLResponse, body: Data? = nil) {
+        failure(eventKey, statusCode: response.statusCode,
+                message: Failure.responseMessage(body, contentType: response.value(forHTTPHeaderField: "Content-Type")))
+    }
+
     /// Sets the ID for future events. Pass nil to restore the generated installation ID.
     public static func setCustomerId(_ id: String?) {
         client.setCustomerId(id)

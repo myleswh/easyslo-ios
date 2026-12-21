@@ -4,10 +4,10 @@ Measure the success rate of operations such as checkout and sign-in in native Sw
 
 ## Install
 
-In Xcode, choose **File → Add Package Dependencies**, enter `https://github.com/myleswh/easyslo-ios.git`, select version **0.1.1** or later in the 0.1 series, and add the **EasySLO** product to your app target. In a Swift package manifest, add the dependency and link its product to the target that uses it.
+In Xcode, choose **File → Add Package Dependencies**, enter `https://github.com/myleswh/easyslo-ios.git`, select version **0.1.2** or later in the 0.1 series, and add the **EasySLO** product to your app target. In a Swift package manifest, add the dependency and link its product to the target that uses it.
 
 ```swift
-.package(url: "https://github.com/myleswh/easyslo-ios.git", .upToNextMinor(from: "0.1.1"))
+.package(url: "https://github.com/myleswh/easyslo-ios.git", .upToNextMinor(from: "0.1.2"))
 ```
 
 ```swift
@@ -44,7 +44,7 @@ do {
 
 Preserve any cancellation handling already in the app. If your HTTP client returns a failed response as a value, report it with `EasySlo.failure("checkout", statusCode: response.statusCode)`. When you have both a thrown error and its status code, pass both. HTTP 4xx and 5xx status codes take precedence over network, timeout, and other error classification.
 
-Use stable event keys containing 1–128 ASCII letters, digits, or `_.:-`. Failure reports can include the error type and an optional message supplied by the app. Messages are limited to 20 Unicode scalars from the first line. Pass only sanitized text. Keep secrets and personal information out of event keys and messages.
+Use stable event keys containing 1–128 ASCII letters, digits, or `_.:-`. Failure reports can include the error type and a short message supplied by the app or exposed by the error. When URLSession already returned a buffered body approved for telemetry, use `EasySlo.failure("checkout", response: response, body: data)` to extract a message from JSON or single-line plain text. Messages are limited to 20 Unicode scalars from the first line. Keep secrets and personal information out of event keys and messages.
 
 Each queue has a persisted random customer ID. Supply an opaque account ID through `initialize(_:customerId:queueNamespace:)` or `EasySlo.setCustomerId(id)`. Pass `nil` on sign-out to restore the generated ID. IDs accept 1–128 ASCII letters, digits, or `_.:@-`. Queued events retain their original IDs. Use the same queue namespace from the first release to retain queued events across SDK key rotation within one project and environment.
 
