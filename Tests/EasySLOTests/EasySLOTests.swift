@@ -51,8 +51,18 @@ final class EasySLOTests: XCTestCase {
         let body = Data(#"{"error":{"detail":"Cart expired"}}"#.utf8)
         XCTAssertEqual(Failure.responseMessage(body, contentType: "application/problem+json"), "Cart expired")
         XCTAssertNil(Failure.responseMessage(Data("<html>Error</html>".utf8), contentType: "text/plain"))
-        let emoji = String(repeating: "🍏", count: 25)
-        XCTAssertEqual(Failure(error: nil, statusCode: 500, message: emoji).message?.unicodeScalars.count, 20)
+        let error = DescribedError(description: "  Checkout\t\u{0}unavailable\u{2028}private details")
+        XCTAssertEqual(Failure(error: error, statusCode: nil, message: nil).message, "Checkout unavailable")
+        XCTAssertEqual(Failure(error: error, statusCode: nil, message: "  \n").message, "Checkout unavailable")
+        XCTAssertEqual(Failure(error: error, statusCode: nil, message: "Safe override").message, "Safe override")
+        let emoji = String(repeating: "🍏", count: 200)
+        XCTAssertEqual(Failure(error: DescribedError(description: emoji + "extra"), statusCode: nil, message: nil).message, emoji)
+        XCTAssertEqual(Failure(error: nil, statusCode: 500, message: emoji + "extra").message, emoji)
+    }
+
+    private struct DescribedError: LocalizedError, CustomStringConvertible {
+        let description: String
+        var errorDescription: String? { "Private localized text" }
     }
 
     func testSQLiteRetainsIdentityAndExpiresEvents() throws {
@@ -131,7 +141,7 @@ final class EasySLOTests: XCTestCase {
         XCTAssertEqual(success["platform"], "ios")
         XCTAssertNotNil(success["os_version"]?.range(of: #"^\d+\.\d+\.\d+$"#, options: .regularExpression))
         XCTAssertEqual(failure["os_version"], success["os_version"])
-        XCTAssertEqual(success["sdk_version"], "0.1.2")
+        XCTAssertEqual(success["sdk_version"], "0.1.3")
         XCTAssertEqual(success["event_key"], "checkout")
         XCTAssertEqual(success["customer_id"], "customer_1")
         XCTAssertNil(success["cause"])

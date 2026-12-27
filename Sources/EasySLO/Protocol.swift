@@ -13,7 +13,7 @@ struct Event: Encodable, Sendable {
     let customerId: String
 
     private let platform = "ios"
-    private let sdkVersion = "0.1.2"
+    private let sdkVersion = "0.1.3"
 
     enum CodingKeys: String, CodingKey {
         case id = "event_id"
@@ -86,20 +86,20 @@ struct Failure: Sendable {
             matches($0, #"\A[A-Za-z_$][A-Za-z0-9_$.,<>? ]{0,127}\z"#) ? $0 : nil
         }
         self.message = Self.shortMessage(message)
-            ?? Self.shortMessage((error as? LocalizedError)?.errorDescription)
-            ?? Self.shortMessage((error as NSError?)?.userInfo[NSLocalizedDescriptionKey] as? String)
+            ?? Self.shortMessage(error.map { String(describing: $0) })
     }
 
     private static func shortMessage(_ value: String?) -> String? {
         guard let value else { return nil }
-        let scalars = value.unicodeScalars.prefix(1024).prefix {
+        let prefix = String(decoding: value.utf16.prefix(1024), as: UTF16.self)
+        let scalars = prefix.unicodeScalars.prefix {
             ![0x0A, 0x0D, 0x2028, 0x2029].contains($0.value)
         }
         let short = String(String.UnicodeScalarView(scalars))
-            .components(separatedBy: CharacterSet.whitespaces.union(.controlCharacters))
-            .filter { !$0.isEmpty }
-            .joined(separator: " ")
-        let bounded = String(String.UnicodeScalarView(short.unicodeScalars.prefix(20)))
+            .replacingOccurrences(of: #"[\u0000-\u0020\u007F-\u00A0\u1680\u2000-\u200A\u202F\u205F\u3000\uFEFF]+"#,
+                                  with: " ", options: .regularExpression)
+            .trimmingCharacters(in: .whitespaces)
+        let bounded = String(String.UnicodeScalarView(short.unicodeScalars.prefix(200)))
             .trimmingCharacters(in: .whitespaces)
         return bounded.isEmpty ? nil : bounded
     }

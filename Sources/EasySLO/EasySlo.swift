@@ -21,7 +21,8 @@ public enum EasySlo {
     }
 
     /// Schedules one failure. An explicit HTTP 4xx or 5xx status takes precedence.
-    /// Supply a short, non-sensitive message if it helps diagnose the failure.
+    /// Captures up to 200 Unicode scalars of the error's first line of text.
+    /// Supply a non-sensitive `message` to override that text.
     public static func failure(_ eventKey: String, _ error: Error, statusCode: Int? = nil, message: String? = nil) {
         client.capture(eventKey, failure: Failure(error: error, statusCode: statusCode, message: message))
     }
