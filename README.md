@@ -1,8 +1,10 @@
 # EasySLO for iOS
 
-Measure the success rate of operations such as checkout and sign-in in native Swift apps. EasySLO queues outcomes in SQLite and retries delivery automatically. Supports iOS 13+ and Swift 5.9+.
+Track success rates for checkout, sign-in, and more.
 
 ## Install
+
+Requires iOS 13+ and Swift 5.9+.
 
 In Xcode, choose **File → Add Package Dependencies**, enter `https://github.com/myleswh/easyslo-ios.git`, select version **0.1.3** or later in the 0.1 series, and add the **EasySLO** product to your app target. In a Swift package manifest, add the dependency and link its product to the target that uses it.
 
